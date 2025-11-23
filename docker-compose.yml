@@ -1,0 +1,165 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: test_performance_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-test_perf_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-test_perf_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-test_performance}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - test_performance_postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - test_performance_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-test_perf_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: test_performance_prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+      - '--enable-feature=remote-write-receiver'
+    ports:
+      - "${PROMETHEUS_PORT:-9091}:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - test_performance_prometheus_data:/prometheus
+    networks:
+      - test_performance_network
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: test_performance_grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    volumes:
+      - test_performance_grafana_data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+    networks:
+      - test_performance_network
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+      - postgres
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: test_performance_app
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER:-test_perf_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-test_perf_pass}
+      DB_NAME: ${POSTGRES_DB:-test_performance}
+      PORT: ${APP_PORT:-8080}
+      GIN_MODE: release
+      WORKERS: ${WORKERS:-10}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - ./data:/root/data:ro
+    networks:
+      - test_performance_network
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ts-app:
+    build:
+      context: ./ts-app
+      dockerfile: Dockerfile
+    container_name: test_performance_ts_app
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER:-test_perf_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-test_perf_pass}
+      DB_NAME: ${POSTGRES_DB:-test_performance}
+      PORT: ${TS_APP_PORT:-8081}
+      WORKERS: ${WORKERS:-10}
+      DATA_PATH: /app/data
+    ports:
+      - "${TS_APP_PORT:-8081}:8080"
+    volumes:
+      - ./data:/app/data:ro
+    networks:
+      - test_performance_network
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  k6:
+    image: grafana/k6:latest
+    container_name: test_performance_k6
+    environment:
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/ingest/prometheus
+      K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM: true
+    volumes:
+      - ./k6/scripts:/scripts:ro
+    networks:
+      - test_performance_network
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["sleep infinity"]
+    depends_on:
+      - app
+      - ts-app
+      - prometheus
+
+  k6-runner:
+    build:
+      context: .
+      dockerfile: k6-runner/Dockerfile
+    container_name: test_performance_k6_runner
+    environment:
+      PORT: ${K6_RUNNER_PORT:-8082}
+      COMPOSE_DIR: /workspace
+    ports:
+      - "${K6_RUNNER_PORT:-8082}:8082"
+    volumes:
+      - .:/workspace:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - test_performance_network
+    restart: unless-stopped
+    depends_on:
+      - app
+      - ts-app
+
+networks:
+  test_performance_network:
+    name: test_performance_network
+    driver: bridge
+
+volumes:
+  test_performance_postgres_data:
+    name: test_performance_postgres_data
+  test_performance_prometheus_data:
+    name: test_performance_prometheus_data
+  test_performance_grafana_data:
+    name: test_performance_grafana_data
+

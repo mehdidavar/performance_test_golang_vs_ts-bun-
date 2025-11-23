@@ -1,0 +1,169 @@
+{
+  "uid": "k6-load-test-results",
+  "title": "K6 Load Test Results",
+  "tags": [
+    "k6",
+    "load-test",
+    "performance"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 16,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "K6 Request Rate",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "rate(k6_http_reqs_total[1m])",
+          "legendFormat": "{{app}} - Requests/sec",
+          "refId": "A"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "reqps",
+          "label": "Requests/sec"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "K6 Response Time Percentiles",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "k6_http_req_duration{quantile=\"0.50\"}",
+          "legendFormat": "{{app}} - Median",
+          "refId": "A"
+        },
+        {
+          "expr": "k6_http_req_duration{quantile=\"0.95\"}",
+          "legendFormat": "{{app}} - P95",
+          "refId": "B"
+        },
+        {
+          "expr": "k6_http_req_duration{quantile=\"0.99\"}",
+          "legendFormat": "{{app}} - P99",
+          "refId": "C"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "ms",
+          "label": "Response Time (ms)"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "K6 Error Rate",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "rate(k6_http_req_failed_total[1m]) * 100",
+          "legendFormat": "{{app}} - Error Rate %",
+          "refId": "A"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "percent",
+          "label": "Error Rate (%)"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "K6 Virtual Users",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "k6_vus",
+          "legendFormat": "Virtual Users",
+          "refId": "A"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "short",
+          "label": "Users"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Go vs TypeScript - K6 Test Comparison",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "k6_http_req_duration{app=\"go\",quantile=\"0.95\"}",
+          "legendFormat": "Go App - P95",
+          "refId": "A"
+        },
+        {
+          "expr": "k6_http_req_duration{app=\"ts\",quantile=\"0.95\"}",
+          "legendFormat": "TypeScript App - P95",
+          "refId": "B"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "ms",
+          "label": "Response Time (ms)"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    }
+  ],
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  }
+}

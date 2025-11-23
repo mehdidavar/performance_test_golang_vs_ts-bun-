@@ -1,0 +1,20 @@
+# Generated data files
+data/*.json
+
+# Go binary
+generate_data
+
+# Environment variables
+.env
+
+# IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
