@@ -112,6 +112,31 @@ services:
       postgres:
         condition: service_healthy
 
+  ts-elysia-app:
+    build:
+      context: ./ts-elysia-app
+      dockerfile: Dockerfile
+    container_name: test_performance_ts_elysia_app
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER:-test_perf_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-test_perf_pass}
+      DB_NAME: ${POSTGRES_DB:-test_performance}
+      PORT: ${TS_ELYSIA_APP_PORT:-8083}
+      WORKERS: ${WORKERS:-10}
+      DATA_PATH: /app/data
+    ports:
+      - "${TS_ELYSIA_APP_PORT:-8083}:8080"
+    volumes:
+      - ./data:/app/data:ro
+    networks:
+      - test_performance_network
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   k6:
     image: grafana/k6:latest
     container_name: test_performance_k6
@@ -128,6 +153,7 @@ services:
     depends_on:
       - app
       - ts-app
+      - ts-elysia-app
       - prometheus
 
   k6-runner:
@@ -149,6 +175,7 @@ services:
     depends_on:
       - app
       - ts-app
+      - ts-elysia-app
 
 networks:
   test_performance_network:

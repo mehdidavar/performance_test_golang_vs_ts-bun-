@@ -14,6 +14,7 @@ mkdir -p "$REPORT_DIR"
 # Container names
 GO_APP_CONTAINER="test_performance_app"
 TS_APP_CONTAINER="test_performance_ts_app"
+TS_ELYSIA_APP_CONTAINER="test_performance_ts_elysia_app"
 POSTGRES_CONTAINER="test_performance_postgres"
 
 # Database credentials
@@ -248,6 +249,27 @@ run_test_with_monitoring() {
                 run \
                 --out experimental-prometheus-rw=namespace=k6,serverUrl="$PROMETHEUS_URL" \
                 /scripts/test-go-app.js > "$K6_OUTPUT_FILE" 2>&1 || true
+        fi
+    elif [ "$app_type" = "TypeScript-Elysia" ]; then
+        if [ "$quick_mode" = "true" ]; then
+            docker compose run --rm \
+                --entrypoint k6 \
+                -e K6_PROMETHEUS_RW_SERVER_URL="$PROMETHEUS_URL" \
+                -e QUICK_TEST=true \
+                -e TOTAL_REQUESTS="$QUICK_TEST_REQUESTS" \
+                -e CONCURRENT_USERS=1 \
+                k6 \
+                run \
+                --out experimental-prometheus-rw=namespace=k6,serverUrl="$PROMETHEUS_URL" \
+                /scripts/test-ts-elysia-app.js > "$K6_OUTPUT_FILE" 2>&1 || true
+        else
+            docker compose run --rm \
+                --entrypoint k6 \
+                -e K6_PROMETHEUS_RW_SERVER_URL="$PROMETHEUS_URL" \
+                k6 \
+                run \
+                --out experimental-prometheus-rw=namespace=k6,serverUrl="$PROMETHEUS_URL" \
+                /scripts/test-ts-elysia-app.js > "$K6_OUTPUT_FILE" 2>&1 || true
         fi
     else
         if [ "$quick_mode" = "true" ]; then
@@ -722,7 +744,7 @@ EOF
 }
 
 # Main execution
-APP_TYPE=${1:-both}
+APP_TYPE=${1:-all}
 SKIP_QUICK=${2:-false}
 
 case "$APP_TYPE" in
@@ -738,8 +760,14 @@ case "$APP_TYPE" in
             exit 1
         fi
         ;;
+    elysia)
+        if ! generate_single_report "TypeScript-Elysia" "$TS_ELYSIA_APP_CONTAINER" "$SKIP_QUICK"; then
+            echo "ERROR: Failed to generate TypeScript-Elysia app report" >&2
+            exit 1
+        fi
+        ;;
     both)
-        echo "Generating separate reports for both applications..." >&2
+        echo "Generating separate reports for Go and TypeScript (Express) applications..." >&2
         echo "This will take approximately 10-12 minutes (includes quick validation tests)..." >&2
         echo "Note: Database will be cleared before each test to ensure fair comparison" >&2
         if ! generate_single_report "Go" "$GO_APP_CONTAINER" "$SKIP_QUICK"; then
@@ -760,17 +788,46 @@ case "$APP_TYPE" in
         echo "Reports saved in: $REPORT_DIR" >&2
         ls -lh "$REPORT_DIR"/performance_report_*.md 2>/dev/null | tail -2 >&2 || true
         ;;
+    all)
+        echo "Generating separate reports for ALL THREE applications..." >&2
+        echo "This will take approximately 15-18 minutes (includes quick validation tests)..." >&2
+        echo "Note: Database will be cleared before each test to ensure fair comparison" >&2
+        if ! generate_single_report "Go" "$GO_APP_CONTAINER" "$SKIP_QUICK"; then
+            echo "ERROR: Failed to generate Go app report" >&2
+            exit 1
+        fi
+        echo "Waiting 30 seconds before next test..." >&2
+        sleep 30
+        if ! generate_single_report "TypeScript" "$TS_APP_CONTAINER" "$SKIP_QUICK"; then
+            echo "ERROR: Failed to generate TypeScript app report" >&2
+            exit 1
+        fi
+        echo "Waiting 30 seconds before next test..." >&2
+        sleep 30
+        if ! generate_single_report "TypeScript-Elysia" "$TS_ELYSIA_APP_CONTAINER" "$SKIP_QUICK"; then
+            echo "ERROR: Failed to generate TypeScript-Elysia app report" >&2
+            exit 1
+        fi
+        echo "" >&2
+        echo "==========================================" >&2
+        echo "✓ All Three Reports Generated Successfully!" >&2
+        echo "==========================================" >&2
+        echo "Reports saved in: $REPORT_DIR" >&2
+        ls -lh "$REPORT_DIR"/performance_report_*.md 2>/dev/null | tail -3 >&2 || true
+        ;;
     quick)
         echo "Running QUICK TEST only (no full test)..." >&2
         verify_report_generation "Go" "$GO_APP_CONTAINER"
         ;;
     *)
-        echo "Usage: $0 [go|ts|both|quick] [skip-quick]" >&2
+        echo "Usage: $0 [go|ts|elysia|both|all|quick] [skip-quick]" >&2
         echo "" >&2
         echo "Options:" >&2
         echo "  go         - Generate report for Go application only" >&2
-        echo "  ts         - Generate report for TypeScript application only" >&2
-        echo "  both       - Generate separate reports for both applications" >&2
+        echo "  ts         - Generate report for TypeScript/Express application only" >&2
+        echo "  elysia     - Generate report for TypeScript/Elysia application only" >&2
+        echo "  both       - Generate reports for Go and TypeScript/Express applications" >&2
+        echo "  all        - Generate reports for ALL THREE applications (default)" >&2
         echo "  quick      - Run quick test only (validation, no full test)" >&2
         echo "" >&2
         echo "Flags:" >&2

@@ -38,10 +38,17 @@ scrape_configs:
     metrics_path: '/metrics'
     scrape_interval: 10s
 
-  # TypeScript application metrics
+  # TypeScript application metrics (Express)
   - job_name: 'ts-app'
     static_configs:
       - targets: ['ts-app:8080']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # TypeScript application metrics (Elysia)
+  - job_name: 'ts-elysia-app'
+    static_configs:
+      - targets: ['ts-elysia-app:8080']
     metrics_path: '/metrics'
     scrape_interval: 10s
 

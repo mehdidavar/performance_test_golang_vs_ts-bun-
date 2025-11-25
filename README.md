@@ -107,6 +107,15 @@ See [DATA_GENERATION.md](DATA_GENERATION.md) for detailed information about data
   - Password: `test_perf_pass` (or from .env)
   - Database: `test_performance`
 
+- **Go App**: http://localhost:8080
+  - API endpoints: `/health`, `/stats`, `/run`, `/metrics`
+  
+- **TypeScript Express App**: http://localhost:8081
+  - API endpoints: `/health`, `/stats`, `/run`, `/metrics`
+  
+- **TypeScript Elysia App**: http://localhost:8083
+  - API endpoints: `/health`, `/stats`, `/run`, `/metrics`
+
 - **Prometheus**: http://localhost:9091
 
 - **Grafana**: http://localhost:3001
@@ -144,9 +153,23 @@ docker compose restart
 docker compose down -v
 ```
 
-## Application
+## Applications
 
-The main application is located in `cmd/app/` and provides a REST API to import and normalize JSON data.
+This project includes three different implementations of the same API for performance comparison:
+
+1. **Go Application** (`cmd/app/`) - High-performance Go application using Gin framework
+   - Port: 8080 (default)
+   - Container: `test_performance_app`
+   
+2. **TypeScript/Express Application** (`ts-app/`) - Node.js application using Express and Bun runtime
+   - Port: 8081 (default)
+   - Container: `test_performance_ts_app`
+   
+3. **TypeScript/Elysia Application** (`ts-elysia-app/`) - Modern Bun application using Elysia framework
+   - Port: 8083 (default)
+   - Container: `test_performance_ts_elysia_app`
+
+All applications provide the same REST API for data import and normalization.
 
 ### Build and Run
 
@@ -189,12 +212,21 @@ WORKERS=10
 
 ### API Endpoints
 
+All three applications (Go, TypeScript/Express, TypeScript/Elysia) provide the same API endpoints:
+
 #### POST /run
 Imports and normalizes JSON data from the `data/` directory into PostgreSQL.
 
-**Request:**
+**Request (examples for each app):**
 ```bash
+# Go App
 curl -X POST http://localhost:8080/run
+
+# TypeScript Express App
+curl -X POST http://localhost:8081/run
+
+# TypeScript Elysia App
+curl -X POST http://localhost:8083/run
 ```
 
 **Response:**
@@ -215,9 +247,16 @@ curl -X POST http://localhost:8080/run
 #### GET /stats
 Get current database statistics.
 
-**Request:**
+**Request (examples for each app):**
 ```bash
+# Go App
 curl http://localhost:8080/stats
+
+# TypeScript Express App
+curl http://localhost:8081/stats
+
+# TypeScript Elysia App
+curl http://localhost:8083/stats
 ```
 
 **Response:**
@@ -235,9 +274,31 @@ curl http://localhost:8080/stats
 #### GET /health
 Health check endpoint.
 
-**Request:**
+**Request (examples for each app):**
 ```bash
+# Go App
 curl http://localhost:8080/health
+
+# TypeScript Express App
+curl http://localhost:8081/health
+
+# TypeScript Elysia App
+curl http://localhost:8083/health
+```
+
+#### GET /metrics
+Prometheus metrics endpoint (for monitoring).
+
+**Request (examples for each app):**
+```bash
+# Go App
+curl http://localhost:8080/metrics
+
+# TypeScript Express App
+curl http://localhost:8081/metrics
+
+# TypeScript Elysia App
+curl http://localhost:8083/metrics
 ```
 
 ### Data Normalization Rules
@@ -263,13 +324,43 @@ The application normalizes data according to the following rules:
 
 ### Architecture
 
-- **Web Framework**: Gin (lightweight and fast)
+All applications share the same architecture with minor framework differences:
+
+- **Web Frameworks**: 
+  - Go App: Gin (lightweight and fast)
+  - TypeScript Express App: Express.js (mature and stable)
+  - TypeScript Elysia App: Elysia (modern and optimized for Bun)
 - **Database**: PostgreSQL with connection pooling
 - **Concurrency**: Worker pool pattern for efficient processing
 - **Validation**: Custom validators for email, phone, UUID, status
 - **Normalization**: Separate normalizer package for data cleaning
 
-### Performance
+### Performance Comparison
+
+The project includes three implementations to compare performance:
+
+**Go Application:**
+- Compiled binary (fastest startup)
+- Native concurrency with goroutines
+- Low memory footprint
+- Excellent CPU utilization
+
+**TypeScript/Express Application:**
+- Runs on Bun runtime (faster than Node.js)
+- Traditional Express middleware
+- Good compatibility with existing code
+- Mature ecosystem
+
+**TypeScript/Elysia Application:**
+- Built specifically for Bun runtime
+- Modern async/await patterns
+- Zero-cost abstractions
+- Better performance than Express
+- Native TypeScript support
+
+Use the included k6 scripts to benchmark and compare all three implementations.
+
+### Performance Optimization
 
 - Optimized for VPS resources with configurable worker pool
 - Connection pooling (5-25 connections)
